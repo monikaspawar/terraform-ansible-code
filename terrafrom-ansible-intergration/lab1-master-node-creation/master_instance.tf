@@ -1,13 +1,33 @@
+terraform {
+  required_providers {
+    aws = {
+      source = "hashicorp/aws"
+    }
+  }
+}
+
 provider "aws" {
   region = "ap-south-1"
   # Credentials should be configured using AWS CLI or environment variables
+}
+
+# Get default VPC
+data "aws_vpc" "default" {
+  default = true
+}
+
+# Get default subnet
+data "aws_subnet" "default" {
+  vpc_id            = data.aws_vpc.default.id
+  availability_zone = "ap-south-1a"
+  default_for_az    = true
 }
 
 # --- Security Group ---
 resource "aws_security_group" "web_sg" {
   name        = "web-server-sg"
   description = "Security group for web server"
-  vpc_id      = "vpc-087e83ba7d370b45b"
+  vpc_id      = data.aws_vpc.default.id
 
   ingress {
     from_port   = 80
@@ -31,7 +51,7 @@ resource "aws_security_group" "web_sg" {
   }
 
   tags = {
-    Name    = "web-server-sg"
+    Name    = "terraform-web-server-sg"
     Project = "april-2025"
   }
 }
@@ -40,12 +60,12 @@ resource "aws_security_group" "web_sg" {
 resource "aws_instance" "web_server" {
   ami                    = "ami-02d26659fd82cf299"
   instance_type          = "t2.micro"
-  key_name               = "lab4-aws"
-  subnet_id              = "subnet-06a60a79287178ae7"
+  key_name               = "terraform-key"
+  subnet_id              = data.aws_subnet.default.id
   vpc_security_group_ids = [aws_security_group.web_sg.id]
 
   tags = {
-    Name    = "web-server"
+    Name    = "terraform-web-server"
     Project = "april-2025"
   }
 
@@ -53,7 +73,7 @@ resource "aws_instance" "web_server" {
   connection {
     type        = "ssh"
     user        = "ubuntu"                     # Amazon Linux → ec2-user, Ubuntu → ubuntu
-    private_key = file("/home/jay/lab4-aws.pem")  # path to your private key
+    private_key = file("~/.ssh/terraform-key.pem")  # path to your private key
     host        = self.public_ip
   }
 
